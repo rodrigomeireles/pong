@@ -11,7 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install Wasm build tools
         run: |
           rustup update stable --no-self-update
@@ -22,7 +22,7 @@ jobs:
       - name: Build browser game
         shell: pwsh
         run: ./build-web.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: pong-web
           path: target/web/
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: itch-html5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: pong-web
           path: web
