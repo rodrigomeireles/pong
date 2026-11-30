@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pong</title>
+  <style>
+    @font-face { font-family: 'Fira Mono'; src: url('./assets/FiraMono-subset.ttf') format('truetype'); font-display: swap; }
+    :root { --court-background: #2b2c2f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 1rem; background: var(--court-background); color: #edf2ef; font: 1rem/1.5 'Fira Mono', monospace; }
+    main { max-width: 1280px; margin: auto; }
+    h1 { margin: 0; }
+    footer a { color: #8ef0b5; overflow-wrap: anywhere; }
+    #court { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--court-background); }
+    #surface { width: 1280px; height: 720px; transform-origin: top left; }
+    canvas { display: block; width: 1280px; height: 720px; touch-action: none; }
+    canvas:focus-visible { outline: 4px solid #8ef0b5; outline-offset: -4px; }
+    #cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: var(--court-background); text-align: center; padding: 1rem; }
+    [hidden] { display: none !important; }
+    button { font: inherit; font-weight: bold; padding: .5em 1.5em; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Pong</h1>
+    <p id="controls">Left paddle: W / S. Right paddle: ↑ / ↓. Press Esc to pause or resume.</p>
+    <p>In the pause menu, choose Player vs Player or Player vs CPU to start a new match.</p>
+    <div id="court">
+      <div id="surface"><canvas id="pong" width="1280" height="720" tabindex="-1" aria-label="Pong court" aria-describedby="controls"></canvas></div>
+      <div id="cover">
+        <p id="message" role="status">Loading Pong…</p>
+        <button id="start" type="button" hidden>Start game</button>
+        <noscript>Enable JavaScript to play.</noscript>
+      </div>
+    </div>
+    <p id="focus-hint" role="status" hidden>Click the court or tab to it to use the game controls.</p>
+    <footer>
+      <h2>Sound credits</h2>
+      <ul>
+        <li>Thanks to <strong>Monster_1999_Kyle</strong> for <a href="https://freesound.org/s/653394/">Ping pong ball being hit by paddle and bouncing on table.wav</a>, sampled for the game's hit sounds.</li>
+        <li>Thanks to <strong>Benson_Arizona</strong> for <a href="https://freesound.org/s/883080/">20261121_1208_Colinton_Churchyard</a>, the game's background ambience.</li>
+      </ul>
+      <p>Both Freesound recordings are licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/">Creative Commons Attribution-NonCommercial 4.0 International</a>.</p>
+    </footer>
+  </main>
+  <script type="module">
+    const el = id => document.getElementById(id);
+    const canvas = el('pong'), cover = el('cover'), start = el('start'), hint = el('focus-hint');
+    new ResizeObserver(([entry]) => {
+      el('surface').style.transform = `scale(${entry.contentRect.width / 1280})`;
+    }).observe(el('court'));
+
+    let running = false;
+    function fail(error) {
+      running = false;
+      console.error('Pong:', error);
+      cover.hidden = false;
+      hint.hidden = true;
+      start.disabled = false;
+      start.hidden = false;
+      start.textContent = 'Reload';
+      start.onclick = () => location.reload();
+      el('message').textContent = 'Pong could not start. Check that the web build is served over HTTP and that your browser supports its graphics requirements.';
+    }
+    canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
+    canvas.addEventListener('blur', () => { hint.hidden = !running; });
+    canvas.addEventListener('focus', () => { hint.hidden = true; });
+    canvas.addEventListener('keydown', event => {
+      if (['ArrowUp', 'ArrowDown', 'Escape'].includes(event.code)) event.preventDefault();
+    });
+
+    try {
+      const [{ default: init }, module] = await Promise.all([
+        import('./pong.js'),
+        fetch('./pong_bg.wasm').then(async response => {
+          if (!response.ok) throw new Error(`Wasm download: HTTP ${response.status}`);
+          return WebAssembly.compile(await response.arrayBuffer());
+        }),
+      ]);
+      el('message').textContent = 'Ready to play with sound.';
+      start.hidden = false;
+      start.onclick = async () => {
+        start.disabled = true;
+        try {
+          canvas.tabIndex = 0;
+          canvas.focus({ preventScroll: true });
+          window.addEventListener('error', event => fail(event.error ?? event.message));
+          window.addEventListener('unhandledrejection', event => fail(event.reason));
+          await init({ module_or_path: module });
+          running = true;
+          cover.hidden = true;
+          hint.hidden = document.activeElement === canvas;
+        } catch (error) { fail(error); }
+      };
+    } catch (error) { fail(error); }
+  </script>
+</body>
+</html>

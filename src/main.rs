@@ -21,8 +21,20 @@ enum P2 {
 
 
 fn main() {
+    let plugins = DefaultPlugins;
+    #[cfg(target_arch = "wasm32")]
+    let plugins = plugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            canvas: Some("#pong".into()),
+            resolution: (1280, 720).into(),
+            fit_canvas_to_parent: false,
+            resizable: false,
+            ..default()
+        }),
+        ..default()
+    });
     App::new()
-        .add_plugins(DefaultPlugins)
+        .add_plugins(plugins)
         .init_resource::<Score>()
         .init_resource::<SoundEffect>()
         .init_state::<PlayState>()
