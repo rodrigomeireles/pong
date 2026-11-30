@@ -14,8 +14,8 @@ enum PlayState {
 
 #[derive(States, Default, Debug, Clone, Hash, Eq, PartialEq)]
 enum P2 {
-    #[default]
     Player,
+    #[default]
     CPU,
 }
 
