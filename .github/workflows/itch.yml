@@ -1,0 +1,52 @@
+name: Build and deploy web game
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Wasm build tools
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+          version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock", "rb"))["package"] if p["name"] == "wasm-bindgen"))')
+          cargo install wasm-bindgen-cli --version "=$version" --locked
+      - name: Build browser game
+        shell: pwsh
+        run: ./build-web.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pong-web
+          path: target/web/
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: itch-html5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pong-web
+          path: web
+      - name: Install Butler
+        run: |
+          curl --fail --location --retry 3 https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default -o "$RUNNER_TEMP/butler.zip"
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+      - name: Push browser build to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          : "${BUTLER_API_KEY:?Set the BUTLER_API_KEY repository secret}"
+          : "${ITCH_TARGET:?Set the ITCH_TARGET repository variable to username/game-slug}"
+          "$RUNNER_TEMP/butler/butler" push web "$ITCH_TARGET:html5" --userversion "$GITHUB_SHA"

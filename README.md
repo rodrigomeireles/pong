@@ -1,5 +1,7 @@
 # Pong
 
+My first entry in the 20 games challenge :)
+
 ## Sound credits
 
 - Thanks to **Monster_1999_Kyle** for [Ping pong ball being hit by paddle and bouncing on table.wav](https://freesound.org/s/653394/), sampled for the game's hit sounds.
